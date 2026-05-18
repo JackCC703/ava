@@ -178,15 +178,24 @@ AVA lets you register hooks that are run before and after your tests. This allow
 
 `test.beforeEach()` registers a hook to be run before each test in your test file. Similarly `test.afterEach()` registers a hook to be run after each test. Use `test.afterEach.always()` to register an after hook that is called even if other test hooks, or the test itself, fail.
 
-If a test is skipped with the `.skip` modifier, the respective `.beforeEach()`, `.afterEach()` and `.afterEach.always()` hooks are not run. Likewise, if all tests in a test file are skipped `.before()`, `.after()` and `.after.always()` hooks for the file are not run.
+`test.setup()` registers a hook to set up state before the first test in your test file. It may return a teardown function, which is run after `test.after.always()` hooks. `test.setupEach()` does the same for each test, with teardown functions run after `test.afterEach.always()` hooks. Teardown functions are run in reverse order. Like `.always()` hooks, setup teardowns run regardless of earlier failures. Uncaught exceptions, unhandled rejections or timeouts may still prevent them from running.
+
+If a test is skipped with the `.skip` modifier, the respective `.setupEach()`, `.beforeEach()`, `.afterEach()` and `.afterEach.always()` hooks are not run. Likewise, if all tests in a test file are skipped `.setup()`, `.before()`, `.after()` and `.after.always()` hooks for the file are not run.
 
 *You may not need to use `.afterEach.always()` hooks to clean up after a test.* You can use [`t.teardown()`](./02-execution-context.md#tteardownfn) to undo side-effects *within* a particular test. Or use [`registerCompletionHandler()`](./08-common-pitfalls.md#timeouts-because-a-file-failed-to-exit) to run cleanup code after AVA has completed its work.
 
 Like `test()` these methods take an optional title and an implementation function. The title is shown if your hook fails to execute. The implementation is called with an [execution object](./02-execution-context.md). You can use assertions in your hooks. You can also pass a [macro function](#reusing-test-logic-through-macros) and additional arguments.
 
-`.before()` hooks execute before `.beforeEach()` hooks. `.afterEach()` hooks execute before `.after()` hooks. Within their category the hooks execute in the order they were defined. By default hooks execute concurrently, but you can use `test.serial` to ensure only that single hook is run at a time. Unlike with tests, serial hooks are *not* run before other hooks:
+`.setup()` hooks execute before `.before()` hooks. `.setupEach()` hooks execute before `.beforeEach()` hooks. `.afterEach()` hooks execute before `.after()` hooks. Within their category the hooks execute in the order they were defined. By default hooks execute concurrently, but you can use `test.serial` to ensure only that single hook is run at a time. Unlike with tests, serial hooks are *not* run before other hooks:
 
 ```js
+test.setup(t => {
+	// This runs before all tests
+	return () => {
+		// This runs after after.always hooks
+	};
+});
+
 test.before(t => {
 	// This runs before all tests
 });
@@ -209,6 +218,13 @@ test.after('cleanup', t => {
 
 test.after.always('guaranteed cleanup', t => {
 	// This will always run, regardless of earlier failures
+});
+
+test.setupEach(t => {
+	// This runs before each test
+	return () => {
+		// This runs after afterEach.always hooks
+	};
 });
 
 test.beforeEach(t => {
@@ -260,7 +276,7 @@ test('context data is foo', t => {
 
 If `.before()` hooks treat `t.context` as an object, a shallow copy is made and passed to `.beforeEach()` hooks and / or tests. Other types of values are passed as-is. The `.after()` and `.after.always()` hooks receive the original context value.
 
-For `.beforeEach()`, `.afterEach()` and `.afterEach.always()` hooks the context is *not* shared between different tests, allowing you to set up data such that it will not leak to other tests.
+For `.setupEach()`, `.beforeEach()`, `.afterEach()` and `.afterEach.always()` hooks the context is *not* shared between different tests, allowing you to set up data such that it will not leak to other tests.
 
 By default `t.context` is an object but you can reassign it:
 

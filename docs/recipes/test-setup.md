@@ -66,6 +66,19 @@ test('second scenario', t => {
 
 You can use [`t.teardown()`](../02-execution-context.md#tteardownfn) to register a teardown function which will run after the test has finished (regardless of whether it's passed or failed).
 
+If the same setup applies to every test, use `test.setupEach()` to keep the setup and teardown code together:
+
+```js
+test.setupEach(t => {
+	const resource = createResource();
+	t.context.resource = resource;
+
+	return () => {
+		resource.close();
+	};
+});
+```
+
 ## A practical example
 
 ```js

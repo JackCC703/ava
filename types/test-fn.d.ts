@@ -54,10 +54,17 @@ export type TimeoutFn = {
 /** Declare a function to be run after the test has ended. */
 export type TeardownFn = (fn: (() => Promise<void>) | (() => void)) => void;
 
+export type SetupTeardownFn = () => Promise<void> | void;
+
 export type ImplementationFn<Args extends unknown[], Context = unknown> =
 	((t: ExecutionContext<Context>, ...args: Args) => PromiseLike<void>) |
 	((t: ExecutionContext<Context>, ...args: Args) => Subscribable) |
 	((t: ExecutionContext<Context>, ...args: Args) => void);
+
+export type SetupImplementationFn<Args extends unknown[], Context = unknown> =
+	((t: ExecutionContext<Context>, ...args: Args) => PromiseLike<SetupTeardownFn | void>) |
+	((t: ExecutionContext<Context>, ...args: Args) => Subscribable) |
+	((t: ExecutionContext<Context>, ...args: Args) => SetupTeardownFn | void);
 
 export type TitleFn<Args extends unknown[]> = (providedTitle: string | undefined, ...args: Args) => string;
 
@@ -70,8 +77,20 @@ export type Macro<Args extends unknown[], Context = unknown> = {
 	readonly title?: TitleFn<Args>;
 };
 
+/** A reusable setup hook implementation. */
+export type SetupMacro<Args extends unknown[], Context = unknown> = {
+	/** The function that is executed when the macro is used. */
+	readonly exec: SetupImplementationFn<Args, Context>;
+
+	/** Generates a hook title when this macro is used. */
+	readonly title?: TitleFn<Args>;
+};
+
 /** A test or hook implementation. */
 export type Implementation<Args extends unknown[], Context = unknown> = ImplementationFn<Args, Context> | Macro<Args, Context>;
+
+/** A setup hook implementation. */
+export type SetupImplementation<Args extends unknown[], Context = unknown> = SetupImplementationFn<Args, Context> | SetupMacro<Args, Context>;
 
 export type TestFn<Context = unknown> = {
 	/** Declare a concurrent test. Additional arguments are passed to the implementation or macro. */
@@ -94,6 +113,8 @@ export type TestFn<Context = unknown> = {
 	/** Declare a test that only runs when `condition` is true; otherwise the test is skipped. */
 	runIf: RunIfFn<TestFn<Context>>;
 	serial: SerialFn<Context>;
+	setup: SetupFn<Context>;
+	setupEach: SetupFn<Context>;
 	skip: SkipFn<Context>;
 	/** Declare a test that is skipped when `condition` is true. */
 	skipIf: SkipIfFn<TestFn<Context>>;
@@ -179,6 +200,30 @@ export type HookSkipFn<Context = unknown> = {
 	<Args extends unknown[]>(implementation: Implementation<Args, Context>, ...args: Args): void;
 };
 
+export type SetupFn<Context = unknown> = {
+	/**
+	 * Declare a setup hook. The hook may return a teardown function.
+	 * Additional arguments are passed to the implementation or macro.
+	 */
+	<Args extends unknown[]>(title: string, implementation: SetupImplementation<Args, Context>, ...args: Args): void;
+
+	/**
+	 * Declare a setup hook. The hook may return a teardown function.
+	 * Additional arguments are passed to the implementation or macro.
+	 */
+	<Args extends unknown[]>(implementation: SetupImplementation<Args, Context>, ...args: Args): void;
+
+	skip: SetupSkipFn<Context>;
+};
+
+export type SetupSkipFn<Context = unknown> = {
+	/** Skip this setup hook. */
+	<Args extends unknown[]>(title: string, implementation: SetupImplementation<Args, Context>, ...args: Args): void;
+
+	/** Skip this setup hook. */
+	<Args extends unknown[]>(implementation: SetupImplementation<Args, Context>, ...args: Args): void;
+};
+
 export type OnlyFn<Context = unknown> = {
 	/**
 	 * Declare a test. Only this test and others declared with `.only()` are run.
@@ -213,6 +258,8 @@ export type SerialFn<Context = unknown> = {
 	only: OnlyFn<Context>;
 	/** Declare a test that only runs when `condition` is true; otherwise the test is skipped. */
 	runIf: RunIfFn<SerialFn<Context>>;
+	setup: SetupFn<Context>;
+	setupEach: SetupFn<Context>;
 	skip: SkipFn<Context>;
 	/** Declare a test that is skipped when `condition` is true. */
 	skipIf: SkipIfFn<SerialFn<Context>>;

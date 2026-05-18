@@ -121,6 +121,12 @@ test('anything can be skipped', t => {
 		runner.chain.beforeEach(pusher('beforeEach'));
 		runner.chain.beforeEach.skip(pusher('beforeEach.skip'));
 
+		runner.chain.setup(pusher('setup'));
+		runner.chain.setup.skip(pusher('setup.skip'));
+
+		runner.chain.setupEach(pusher('setupEach'));
+		runner.chain.setupEach.skip(pusher('setupEach.skip'));
+
 		runner.chain('concurrent', pusher('concurrent'));
 		runner.chain.skip('concurrent.skip', pusher('concurrent.skip'));
 
@@ -129,10 +135,13 @@ test('anything can be skipped', t => {
 	}).then(() => {
 		// Note that afterEach and beforeEach run twice because there are two actual tests - "serial" and "concurrent"
 		t.strictSame(array, [
+			'setup',
 			'before',
+			'setupEach',
 			'beforeEach',
 			'serial',
 			'afterEach',
+			'setupEach',
 			'beforeEach',
 			'concurrent',
 			'afterEach',
@@ -142,7 +151,7 @@ test('anything can be skipped', t => {
 });
 
 test('test types and titles', t => {
-	t.plan(10);
+	t.plan(12);
 
 	const fail = a => a.fail();
 	const pass = a => a.pass();
@@ -184,6 +193,18 @@ test('test types and titles', t => {
 			chain('test', fail);
 		}, [
 			{type: 'beforeEach', title: 'beforeEach hook for test'},
+		]),
+		check(chain => {
+			chain.setup(fail);
+			chain('test', pass);
+		}, [
+			{type: 'setup', title: 'setup hook'},
+		]),
+		check(chain => {
+			chain.setupEach(fail);
+			chain('test', pass);
+		}, [
+			{type: 'setupEach', title: 'setupEach hook for test'},
 		]),
 		check(chain => {
 			chain('test', pass);

@@ -483,6 +483,185 @@ test('ensure hooks run only around tests', t => {
 	});
 });
 
+test('setup hooks run before before hooks, and teardowns run after after.always hooks', t => {
+	t.plan(1);
+
+	const array = [];
+	return promiseEnd(new Runner({file: import.meta.url}), runner => {
+		runner.chain.setup(() => {
+			array.push('setup');
+			return () => {
+				array.push('setup teardown');
+			};
+		});
+
+		runner.chain.before(() => {
+			array.push('before');
+		});
+
+		runner.chain.setupEach(() => {
+			array.push('setupEach A');
+			return () => {
+				array.push('setupEach A teardown');
+			};
+		});
+
+		runner.chain.setupEach(() => {
+			array.push('setupEach B');
+			return () => {
+				array.push('setupEach B teardown');
+			};
+		});
+
+		runner.chain.beforeEach(() => {
+			array.push('beforeEach');
+		});
+
+		runner.chain('test', a => {
+			a.pass();
+			array.push('test');
+		});
+
+		runner.chain.afterEach(() => {
+			array.push('afterEach');
+		});
+
+		runner.chain.afterEach.always(() => {
+			array.push('afterEach.always');
+		});
+
+		runner.chain.after(() => {
+			array.push('after');
+		});
+
+		runner.chain.after.always(() => {
+			array.push('after.always');
+		});
+	}).then(() => {
+		t.strictSame(array, [
+			'setup',
+			'before',
+			'setupEach A',
+			'setupEach B',
+			'beforeEach',
+			'test',
+			'afterEach',
+			'afterEach.always',
+			'setupEach B teardown',
+			'setupEach A teardown',
+			'after',
+			'after.always',
+			'setup teardown',
+		]);
+	});
+});
+
+test('setupEach teardowns run when beforeEach fails', t => {
+	t.plan(1);
+
+	const array = [];
+	return promiseEnd(new Runner({file: import.meta.url}), runner => {
+		runner.chain.setupEach(() => {
+			array.push('setupEach');
+			return () => {
+				array.push('setupEach teardown');
+			};
+		});
+
+		runner.chain.beforeEach(() => {
+			array.push('beforeEach');
+			throw new Error('beforeEach failed');
+		});
+
+		runner.chain('test', a => {
+			a.pass();
+			array.push('test');
+		});
+
+		runner.chain.afterEach.always(() => {
+			array.push('afterEach.always');
+		});
+	}).then(() => {
+		t.strictSame(array, ['setupEach', 'beforeEach', 'afterEach.always', 'setupEach teardown']);
+	});
+});
+
+test('setupEach teardowns run when the test fails', t => {
+	t.plan(1);
+
+	const array = [];
+	return promiseEnd(new Runner({file: import.meta.url}), runner => {
+		runner.chain.setupEach(() => {
+			array.push('setupEach');
+			return () => {
+				array.push('setupEach teardown');
+			};
+		});
+
+		runner.chain('test', () => {
+			array.push('test');
+			throw new Error('test failed');
+		});
+
+		runner.chain.afterEach(() => {
+			array.push('afterEach');
+		});
+
+		runner.chain.afterEach.always(() => {
+			array.push('afterEach.always');
+		});
+	}).then(() => {
+		t.strictSame(array, ['setupEach', 'test', 'afterEach.always', 'setupEach teardown']);
+	});
+});
+
+test('setup teardowns run when before hooks fail', t => {
+	t.plan(1);
+
+	const array = [];
+	return promiseEnd(new Runner({file: import.meta.url}), runner => {
+		runner.chain.setup(() => {
+			array.push('setup');
+			return () => {
+				array.push('setup teardown');
+			};
+		});
+
+		runner.chain.before(() => {
+			array.push('before');
+			throw new Error('before failed');
+		});
+
+		runner.chain('test', a => {
+			a.pass();
+			array.push('test');
+		});
+
+		runner.chain.after.always(() => {
+			array.push('after.always');
+		});
+	}).then(() => {
+		t.strictSame(array, ['setup', 'before', 'after.always', 'setup teardown']);
+	});
+});
+
+test('setup hook return values must be teardown functions', async t => {
+	let hookFailure = null;
+	await promiseEnd(new Runner({file: import.meta.url}), runner => {
+		runner.on('stateChange', ({data: evt}) => {
+			if (evt.type === 'hook-failed') {
+				hookFailure = evt;
+			}
+		});
+
+		runner.chain.setup(() => 'not a teardown');
+		runner.chain('test', a => a.pass());
+	});
+
+	t.ok(hookFailure);
+	t.match(hookFailure.err.message, /return a teardown function or nothing/);
+});
+
 test('shared context', t => promiseEnd(new Runner({file: import.meta.url}), runner => {
 	runner.on('stateChange', ({data: evt}) => {
 		if (evt.type === 'hook-failed' || evt.type === 'test-failed') {
